@@ -33,9 +33,8 @@ services:
       # role for RLS on the alerts table to actually apply.
       DATABASE_URL: postgresql://ushma_app:change_this_password_in_production@db:5432/ushma
       AUTHORITY_PASSCODE: ushma-authority-2026
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
-      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-qwen/qwen3.8-27b}
     depends_on:
       db:
         condition: service_healthy

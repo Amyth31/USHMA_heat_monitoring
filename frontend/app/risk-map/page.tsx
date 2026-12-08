@@ -149,9 +149,10 @@ export default function RiskMapPage() {
                 <div className="border-t pt-4" style={{ borderColor: "var(--border-hairline)" }}>
                   <h4 className="text-sm font-medium mb-1">Heat Risk Assistant</h4>
                   {!assistantEnabled ? (
-                    <p className="text-xs text-[var(--text-tertiary)]">Optional LLM is off. Configure OPENAI_API_KEY on the backend to enable it.</p>
+                    <p className="text-xs text-[var(--text-tertiary)]">LLM is off. Add GROQ_API_KEY to the backend environment to enable it.</p>
                   ) : (
                     <form onSubmit={handleAssistantAsk} className="space-y-2">
+                      <p className="text-xs text-[var(--text-tertiary)]">External Groq LLM, grounded in this region’s readings.</p>
                       <label className="sr-only" htmlFor="risk-question">Ask about this region’s heat-risk data</label>
                       <input
                         id="risk-question"
