@@ -15,6 +15,7 @@ def create_app():
     from routes.map_routes import bp as map_bp
     from routes.alerts import bp as alerts_bp
     from routes.analytics import bp as analytics_bp
+    from routes.assistant import bp as assistant_bp
 
     app.register_blueprint(locations_bp, url_prefix="/api/locations")
     app.register_blueprint(weather_bp, url_prefix="/api/weather")
@@ -24,6 +25,7 @@ def create_app():
     app.register_blueprint(map_bp, url_prefix="/api/map")
     app.register_blueprint(alerts_bp, url_prefix="/api/alerts")
     app.register_blueprint(analytics_bp, url_prefix="/api/analytics")
+    app.register_blueprint(assistant_bp, url_prefix="/api/assistant")
 
     @app.get("/api/health")
     def health():

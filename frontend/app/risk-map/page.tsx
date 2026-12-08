@@ -1,7 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { api, RiskOverview } from "@/lib/api";
 import TopNav from "@/components/TopNav";
 import RiskBadge from "@/components/RiskBadge";
@@ -14,10 +15,22 @@ export default function RiskMapPage() {
   const [overview, setOverview] = useState<RiskOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [assistantEnabled, setAssistantEnabled] = useState(false);
+  const [question, setQuestion] = useState("");
+  const [assistantAnswer, setAssistantAnswer] = useState<string | null>(null);
+  const [assistantError, setAssistantError] = useState<string | null>(null);
+  const [assistantLoading, setAssistantLoading] = useState(false);
+
+  useEffect(() => {
+    api.getAssistantStatus().then((status) => setAssistantEnabled(status.enabled)).catch(() => {});
+  }, []);
 
   async function handleSelectRegion(info: { name: string; locationHint: string }) {
     setLoading(true);
     setError(null);
+    setAssistantAnswer(null);
+    setAssistantError(null);
+    setQuestion("");
     try {
       const results = await api.searchLocations(info.name);
       const match =
@@ -133,6 +146,30 @@ export default function RiskMapPage() {
                     </div>
                   </div>
                 )}
+                <div className="border-t pt-4" style={{ borderColor: "var(--border-hairline)" }}>
+                  <h4 className="text-sm font-medium mb-1">Heat Risk Assistant</h4>
+                  {!assistantEnabled ? (
+                    <p className="text-xs text-[var(--text-tertiary)]">Optional LLM is off. Configure OPENAI_API_KEY on the backend to enable it.</p>
+                  ) : (
+                    <form onSubmit={handleAssistantAsk} className="space-y-2">
+                      <label className="sr-only" htmlFor="risk-question">Ask about this region’s heat-risk data</label>
+                      <input
+                        id="risk-question"
+                        value={question}
+                        onChange={(event) => setQuestion(event.target.value)}
+                        maxLength={500}
+                        placeholder="Ask about these readings…"
+                        className="w-full rounded border bg-transparent px-3 py-2 text-xs"
+                        style={{ borderColor: "var(--border-hairline-strong)" }}
+                      />
+                      <button disabled={assistantLoading || !question.trim()} className="rounded px-3 py-1.5 text-xs disabled:opacity-50" style={{ background: "var(--accent)", color: "var(--bg-void)" }}>
+                        {assistantLoading ? "Thinking…" : "Ask"}
+                      </button>
+                      {assistantError && <p role="alert" className="text-xs" style={{ color: "var(--risk-high)" }}>{assistantError}</p>}
+                      {assistantAnswer && <p className="whitespace-pre-wrap text-xs leading-relaxed text-[var(--text-secondary)]">{assistantAnswer}</p>}
+                    </form>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -140,6 +177,35 @@ export default function RiskMapPage() {
       </div>
     </main>
   );
+
+  async function handleAssistantAsk(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!overview || !question.trim()) return;
+    setAssistantLoading(true);
+    setAssistantError(null);
+    setAssistantAnswer(null);
+    const context = {
+      location: overview.location.name,
+      weather: {
+        temperature_c: overview.weather.temperature_c,
+        relative_humidity_pct: overview.weather.relative_humidity_pct,
+        source: overview.weather.source,
+      },
+      wbgt_c: overview.wbgt.wbgt_c,
+      thermal_stress: overview.thermal_stress,
+      heatwave: overview.heatwave,
+      health_risk: overview.health_risk,
+      vulnerability: overview.vulnerability,
+    };
+    try {
+      const result = await api.askAssistant(question.trim(), context);
+      setAssistantAnswer(result.answer);
+    } catch (error) {
+      setAssistantError(error instanceof Error ? error.message : "Assistant request failed.");
+    } finally {
+      setAssistantLoading(false);
+    }
+  }
 }
 
 function Stat({ label, value }: { label: string; value: string }) {

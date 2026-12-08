@@ -17,6 +17,9 @@ country-level equivalents (World Bank, Natural Earth, WMO).
   component — world view by default, real India district detail and real
   Delhi 11-district detail load automatically as you zoom in, no manual
   toggle buttons.
+- **Map assistant**: an optional, backend-keyed LLM can explain the selected
+  region's current heat-risk readings. It stays off until `OPENAI_API_KEY` is
+  configured; existing map and risk endpoints do not depend on it.
 - **Alert access control**: found and fixed a real bug where the alerts
   page hardcoded the most extreme historical demo event for every single
   alert, regardless of which city was searched — meaning anything anyone
@@ -115,6 +118,11 @@ cd frontend && npm install && npm run dev                        # :3000
 ```bash
 docker compose up --build
 ```
+
+To enable the optional map assistant, set `OPENAI_API_KEY` in the root `.env`
+file before starting Docker Compose. `OPENAI_MODEL` and `OPENAI_BASE_URL` can
+also be set there for an OpenAI-compatible provider. For a non-Docker run, set
+the same variables in the backend process environment.
 
 ### Tests
 ```bash

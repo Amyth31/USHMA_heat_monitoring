@@ -25,6 +25,7 @@ def delhi_districts_geojson():
         if v:
             feat["properties"]["vulnerability_score"] = v.score
             feat["properties"]["vulnerability_category"] = v.category
+            feat["properties"]["population_2011"] = v.inputs["population_2011"]
     return jsonify(gj)
 
 
@@ -54,6 +55,7 @@ def india_districts_geojson():
         if v:
             props["vulnerability_score"] = v.score
             props["vulnerability_category"] = v.category
+            props["population_2011"] = v.inputs["population_2011"]
             props["state"] = state
 
     gj["features"] = district_features

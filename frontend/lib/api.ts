@@ -90,6 +90,17 @@ export interface ForecastDay {
 }
 
 export const api = {
+  getAssistantStatus: () => apiFetch<{ enabled: boolean }>(`/assistant/status`),
+  askAssistant: async (question: string, context: Record<string, unknown>) => {
+    const res = await fetch(`${API_BASE}/assistant/ask`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, context }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.message || `Request failed: ${res.status}`);
+    return body as { answer: string };
+  },
   searchLocations: (q: string) =>
     apiFetch<{ results: Location[] }>(`/locations/search?q=${encodeURIComponent(q)}&limit=15`),
   getLocation: (id: string) => apiFetch<Location>(`/locations/${id}`),

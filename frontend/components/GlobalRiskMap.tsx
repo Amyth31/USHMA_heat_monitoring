@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { MapContainer, TileLayer, GeoJSON, useMap, useMapEvents } from "react-leaflet";
+import { useEffect, useRef, useState } from "react";
+import { MapContainer, TileLayer, GeoJSON, useMapEvents } from "react-leaflet";
 import type { Layer, PathOptions } from "leaflet";
 import type { Feature } from "geojson";
 import "leaflet/dist/leaflet.css";
@@ -69,22 +69,31 @@ export default function GlobalRiskMap({
   const [worldData, setWorldData] = useState<GeoJSON.FeatureCollection | null>(null);
   const [indiaData, setIndiaData] = useState<GeoJSON.FeatureCollection | null>(null);
   const [delhiData, setDelhiData] = useState<GeoJSON.FeatureCollection | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const loadedRef = useRef({ world: false, india: false, delhi: false });
 
   useEffect(() => {
+    const load = (key: DetailLevel, request: Promise<GeoJSON.FeatureCollection>, setter: (data: GeoJSON.FeatureCollection) => void) => {
+      if (loadedRef.current[key]) return;
+      loadedRef.current[key] = true;
+      setLoadError(null);
+      request.then(setter).catch(() => {
+        loadedRef.current[key] = false;
+        setLoadError(`Could not load ${key} map boundaries.`);
+      });
+    };
+
     if (level === "world" && !loadedRef.current.world) {
-      loadedRef.current.world = true;
-      api.getWorldCountriesGeoJSON().then(setWorldData).catch(() => {});
+      load("world", api.getWorldCountriesGeoJSON(), setWorldData);
     }
     if (level === "india" && !loadedRef.current.india) {
-      loadedRef.current.india = true;
-      api.getIndiaDistrictsGeoJSON().then(setIndiaData).catch(() => {});
+      load("india", api.getIndiaDistrictsGeoJSON(), setIndiaData);
     }
     if (level === "delhi" && !loadedRef.current.delhi) {
-      loadedRef.current.delhi = true;
-      api.getDelhiDistrictsGeoJSON().then(setDelhiData).catch(() => {});
+      load("delhi", api.getDelhiDistrictsGeoJSON(), setDelhiData);
     }
-  }, [level]);
+  }, [level, reloadKey]);
 
   const activeData = level === "delhi" ? delhiData : level === "india" ? indiaData : worldData;
 
@@ -131,8 +140,8 @@ export default function GlobalRiskMap({
   return (
     <div className="relative w-full h-full">
       <MapContainer
-        center={[22.5, 79]}
-        zoom={4}
+        center={[20, 0]}
+        zoom={2}
         minZoom={2}
         style={{ height: "100%", width: "100%", background: "var(--bg-panel)" }}
         worldCopyJump
@@ -149,6 +158,12 @@ export default function GlobalRiskMap({
       </MapContainer>
 
       <MapLegend mode={mode} level={level} />
+      {loadError && (
+        <div className="absolute right-3 top-3 z-[1000] flex items-center gap-3 rounded border px-3 py-2 text-xs" style={{ background: "var(--bg-panel)", borderColor: "var(--border-hairline-strong)" }}>
+          <span>{loadError}</span>
+          <button className="text-[var(--accent)] underline" onClick={() => { setLoadError(null); setReloadKey((key) => key + 1); }}>Retry</button>
+        </div>
+      )}
     </div>
   );
 }
