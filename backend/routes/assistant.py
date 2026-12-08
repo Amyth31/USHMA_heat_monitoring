@@ -1,22 +1,24 @@
-"""Optional LLM explanations grounded in the app's existing risk outputs."""
+"""Groq-hosted LLM explanations grounded in the selected region's risk data."""
+import json
 import os
 
 import requests
 from flask import Blueprint, jsonify, request
 
 bp = Blueprint("assistant", __name__)
+GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 
 @bp.get("/status")
 def status():
-    return jsonify({"enabled": bool(os.environ.get("OPENAI_API_KEY"))})
+    return jsonify({"enabled": bool(os.environ.get("GROQ_API_KEY"))})
 
 
 @bp.post("/ask")
 def ask():
-    api_key = os.environ.get("OPENAI_API_KEY")
+    api_key = os.environ.get("GROQ_API_KEY")
     if not api_key:
-        return jsonify({"message": "LLM is not configured. Set OPENAI_API_KEY on the backend."}), 503
+        return jsonify({"message": "LLM is not configured. Add GROQ_API_KEY to the backend environment."}), 503
 
     body = request.get_json(silent=True) or {}
     question = body.get("question")
@@ -27,35 +29,56 @@ def ask():
         return jsonify({"message": "Select a region on the map first."}), 400
 
     payload = {
-        "model": os.environ.get("OPENAI_MODEL", "gpt-4o-mini"),
+        "model": os.environ.get("GROQ_MODEL", "qwen/qwen3.8-27b"),
         "temperature": 0.2,
+        "max_tokens": 400,
         "messages": [
             {
                 "role": "system",
                 "content": (
-                    "You explain heat-risk dashboard readings in plain, concise language. "
+                    "You explain heat-risk dashboard data in plain, concise language. "
                     "Use only the supplied data; do not invent readings, forecasts, or official guidance. "
-                    "Clearly say when the data is insufficient. This is informational, not medical advice."
+                    "Say when data is insufficient. Distinguish relative-risk estimates from personal probabilities. "
+                    "This is informational and not medical advice."
                 ),
             },
             {
                 "role": "user",
-                "content": f"Dashboard data (JSON): {context}\n\nQuestion: {question.strip()}",
+                "content": (
+                    f"Dashboard data (JSON): {json.dumps(context, ensure_ascii=False)}\n\n"
+                    f"Question: {question.strip()}"
+                ),
             },
         ],
     }
-    endpoint = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/") + "/chat/completions"
     try:
         response = requests.post(
-            endpoint,
+            GROQ_CHAT_URL,
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
             json=payload,
-            timeout=25,
+            timeout=30,
         )
-        response.raise_for_status()
-        answer = response.json()["choices"][0]["message"]["content"]
+        try:
+            result = response.json()
+        except ValueError:
+            result = {}
+
+        if not response.ok:
+            error = result.get("error", {}) if isinstance(result, dict) else {}
+            detail = error.get("message") if isinstance(error, dict) else None
+            if response.status_code == 429:
+                retry_after = response.headers.get("retry-after")
+                retry_note = f" Try again in {retry_after} seconds." if retry_after else " Wait briefly, then try again."
+                message = "Groq rate limit reached." + retry_note
+            else:
+                message = detail or f"Groq request failed ({response.status_code})."
+            return jsonify({"message": message}), response.status_code
+
+        answer = result["choices"][0]["message"]["content"]
         if not isinstance(answer, str) or not answer.strip():
-            raise ValueError("The LLM returned an empty response.")
+            raise ValueError("The model returned an empty response.")
         return jsonify({"answer": answer.strip()})
-    except (requests.RequestException, ValueError, KeyError, IndexError) as exc:
-        return jsonify({"message": f"The LLM request failed: {exc}"}), 502
+    except requests.RequestException:
+        return jsonify({"message": "Could not reach Groq. Check the backend connection and try again."}), 502
+    except (ValueError, KeyError, IndexError, TypeError):
+        return jsonify({"message": "Groq returned an unreadable response. Please try again."}), 502
