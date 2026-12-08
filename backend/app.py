@@ -1,6 +1,10 @@
 import os
+from pathlib import Path
 from flask import Flask, jsonify
 from flask_cors import CORS
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 
 def create_app():
